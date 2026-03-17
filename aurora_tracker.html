@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AURORA :: Library Progress Tracker</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap');
+
+  :root {
+    --bg-deep: #0a0c10;
+    --bg-surface: #11141b;
+    --bg-card: #181c26;
+    --bg-hover: #1e2330;
+    --border: #2a3040;
+    --border-active: #3d4660;
+
+    --text-primary: #e8ecf4;
+    --text-secondary: #8892a8;
+    --text-dim: #556078;
+
+    --green: #34d399;
+    --green-dim: #065f46;
+    --green-glow: rgba(52, 211, 153, 0.15);
+
+    --red: #f87171;
+    --red-dim: #7f1d1d;
+    --red-glow: rgba(248, 113, 113, 0.15);
+
+    --orange: #fbbf24;
+    --orange-dim: #78350f;
+    --orange-glow: rgba(251, 191, 36, 0.15);
+
+    --accent: #818cf8;
+    --accent-dim: rgba(129, 140, 248, 0.12);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Background texture ─────────────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 10%, rgba(129, 140, 248, 0.04) 0%, transparent 70%),
+      radial-gradient(ellipse 60% 50% at 80% 90%, rgba(52, 211, 153, 0.03) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  /* ── Header ─────────────────────────────────────────────────── */
+  .header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+    padding-bottom: 2rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .header-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.5rem;
+    opacity: 0.8;
+  }
+
+  .header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.3rem;
+  }
+
+  .header h1 span { color: var(--accent); }
+
+  .header-sub {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    font-weight: 300;
+  }
+
+  /* ── Controls ───────────────────────────────────────────────── */
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    margin-bottom: 1.5rem;
+  }
+
+  .btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    font-weight: 500;
+    padding: 0.6rem 1.2rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-card);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.02em;
+  }
+
+  .btn:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-active);
+  }
+
+  .btn-primary {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn-primary:hover {
+    background: rgba(129, 140, 248, 0.2);
+  }
+
+  .file-input-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .file-input-label input[type="file"] { display: none; }
+
+  .controls-info {
+    margin-left: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+  }
+
+  /* ── Summary Bar ────────────────────────────────────────────── */
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .summary-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    text-align: center;
+    transition: border-color 0.3s;
+  }
+
+  .summary-card:hover { border-color: var(--border-active); }
+
+  .summary-number {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.8rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .summary-label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-secondary);
+    margin-top: 0.25rem;
+  }
+
+  .summary-card.total .summary-number { color: var(--text-primary); }
+  .summary-card.green { border-left: 3px solid var(--green); }
+  .summary-card.green .summary-number { color: var(--green); }
+  .summary-card.orange { border-left: 3px solid var(--orange); }
+  .summary-card.orange .summary-number { color: var(--orange); }
+  .summary-card.red { border-left: 3px solid var(--red); }
+  .summary-card.red .summary-number { color: var(--red); }
+
+  /* ── Progress Bar ───────────────────────────────────────────── */
+  .progress-container {
+    margin-bottom: 2rem;
+  }
+
+  .progress-bar-bg {
+    width: 100%;
+    height: 8px;
+    background: var(--bg-card);
+    border-radius: 99px;
+    overflow: hidden;
+    display: flex;
+    border: 1px solid var(--border);
+  }
+
+  .progress-fill-green {
+    height: 100%;
+    background: var(--green);
+    transition: width 0.5s ease;
+  }
+
+  .progress-fill-orange {
+    height: 100%;
+    background: var(--orange);
+    transition: width 0.5s ease;
+  }
+
+  .progress-percent {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    margin-top: 0.4rem;
+    text-align: right;
+  }
+
+  /* ── Filter Tabs ────────────────────────────────────────────── */
+  .filters {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .filter-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .filter-btn:hover { color: var(--text-primary); border-color: var(--border-active); }
+  .filter-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+  /* ── Search ─────────────────────────────────────────────────── */
+  .search-box {
+    margin-bottom: 1.25rem;
+  }
+
+  .search-box input {
+    width: 100%;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.88rem;
+    padding: 0.65rem 1rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-primary);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .search-box input::placeholder { color: var(--text-dim); }
+  .search-box input:focus { border-color: var(--accent); }
+
+  /* ── Song List ──────────────────────────────────────────────── */
+  .song-list { display: flex; flex-direction: column; gap: 2px; }
+
+  .song-row {
+    display: grid;
+    grid-template-columns: 3.5rem 1fr 1fr auto;
+    gap: 1rem;
+    align-items: center;
+    padding: 0.65rem 1rem;
+    background: var(--bg-surface);
+    border-radius: 4px;
+    transition: background 0.15s;
+    border-left: 3px solid transparent;
+  }
+
+  .song-row:hover { background: var(--bg-hover); }
+
+  .song-row.status-green { border-left-color: var(--green); background: var(--green-glow); }
+  .song-row.status-green:hover { background: rgba(52, 211, 153, 0.1); }
+
+  .song-row.status-red { border-left-color: var(--red); }
+
+  .song-row.status-orange { border-left-color: var(--orange); background: var(--orange-glow); }
+  .song-row.status-orange:hover { background: rgba(251, 191, 36, 0.1); }
+
+  .song-index {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    text-align: right;
+  }
+
+  .song-title {
+    font-weight: 500;
+    font-size: 0.88rem;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .song-artist {
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .song-status {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 0.2rem 0.6rem;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+
+  .status-green .song-status { color: var(--green); background: var(--green-dim); }
+  .status-red .song-status { color: var(--red); background: var(--red-dim); }
+  .status-orange .song-status { color: var(--orange); background: var(--orange-dim); }
+
+  /* ── Empty State ────────────────────────────────────────────── */
+  .empty-state {
+    text-align: center;
+    padding: 4rem 2rem;
+    color: var(--text-dim);
+  }
+
+  .empty-state h3 {
+    font-size: 1.1rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-bottom: 0.5rem;
+  }
+
+  .empty-state p {
+    font-size: 0.85rem;
+    line-height: 1.6;
+    max-width: 440px;
+    margin: 0 auto;
+  }
+
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 3rem 2rem;
+    text-align: center;
+    margin-bottom: 2rem;
+    transition: all 0.3s;
+    cursor: pointer;
+  }
+
+  .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  .drop-zone h3 {
+    color: var(--text-secondary);
+    margin-bottom: 0.4rem;
+  }
+
+  .drop-zone p {
+    font-size: 0.82rem;
+    color: var(--text-dim);
+  }
+
+  /* ── Tooltip for flagged songs ──────────────────────────────── */
+  .song-row.status-orange { position: relative; }
+  .flag-reason {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--orange);
+    opacity: 0.7;
+    grid-column: 2 / -1;
+    padding-top: 0.15rem;
+  }
+
+  /* ── Responsive ─────────────────────────────────────────────── */
+  @media (max-width: 700px) {
+    .summary { grid-template-columns: repeat(2, 1fr); }
+    .song-row { grid-template-columns: 2.5rem 1fr auto; }
+    .song-artist { display: none; }
+  }
+
+  /* ── Animations ─────────────────────────────────────────────── */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .song-row {
+    animation: fadeIn 0.2s ease both;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-label">Aurora :: Voyager Records</div>
+    <h1>Library <span>Progress Tracker</span></h1>
+    <div class="header-sub">Archive synchronization status overview</div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <label class="btn btn-primary file-input-label">
+      📂 Load Liked Songs JSON
+      <input type="file" id="jsonInput" accept=".json">
+    </label>
+    <label class="btn file-input-label">
+      📁 Load Voyager Folder
+      <input type="file" id="folderInput" webkitdirectory directory>
+    </label>
+    <label class="btn file-input-label">
+      🟠 Load Flagged JSON
+      <input type="file" id="flaggedInput" accept=".json">
+    </label>
+    <button class="btn" id="refreshBtn" disabled>↻ Refresh</button>
+    <div class="controls-info" id="controlsInfo">No data loaded</div>
+  </div>
+
+  <!-- Drop Zone (shown when no data loaded) -->
+  <div class="drop-zone" id="dropZone">
+    <h3>Drop your liked songs JSON here</h3>
+    <p>Or use the buttons above to load files. You'll need the liked songs JSON from fetch_service and your local Voyager folder.</p>
+  </div>
+
+  <!-- Summary (hidden until data loaded) -->
+  <div class="summary" id="summary" style="display: none;">
+    <div class="summary-card total">
+      <div class="summary-number" id="totalCount">0</div>
+      <div class="summary-label">Total Tracks</div>
+    </div>
+    <div class="summary-card green">
+      <div class="summary-number" id="greenCount">0</div>
+      <div class="summary-label">Archived</div>
+    </div>
+    <div class="summary-card orange">
+      <div class="summary-number" id="orangeCount">0</div>
+      <div class="summary-label">Flagged</div>
+    </div>
+    <div class="summary-card red">
+      <div class="summary-number" id="redCount">0</div>
+      <div class="summary-label">Missing</div>
+    </div>
+  </div>
+
+  <!-- Progress Bar -->
+  <div class="progress-container" id="progressContainer" style="display: none;">
+    <div class="progress-bar-bg">
+      <div class="progress-fill-green" id="progressGreen" style="width: 0%"></div>
+      <div class="progress-fill-orange" id="progressOrange" style="width: 0%"></div>
+    </div>
+    <div class="progress-percent" id="progressPercent">0% complete</div>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters" id="filters" style="display: none;">
+    <button class="filter-btn active" data-filter="all">All</button>
+    <button class="filter-btn" data-filter="green">Archived</button>
+    <button class="filter-btn" data-filter="orange">Flagged</button>
+    <button class="filter-btn" data-filter="red">Missing</button>
+  </div>
+
+  <!-- Search -->
+  <div class="search-box" id="searchBox" style="display: none;">
+    <input type="text" id="searchInput" placeholder="Search by title or artist...">
+  </div>
+
+  <!-- Song List -->
+  <div class="song-list" id="songList"></div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+//  AURORA :: Library Progress Tracker
+// ═══════════════════════════════════════════════════════════════════════════
+
+const state = {
+  likedSongs: [],       // Array of { index, title, artist }
+  localFiles: [],       // Array of filename strings (from folder scan)
+  flaggedSongs: [],     // Array of { title, artist, flag_reason }
+  currentFilter: 'all',
+  searchQuery: '',
+};
+
+// ─── Normalization ────────────────────────────────────────────────────────
+function normalize(str) {
+  return str
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function fileMatchesSong(filename, title, artist) {
+  const normalizedFile = normalize(filename);
+  const normalizedTitle = normalize(title);
+  const normalizedArtist = normalize(artist);
+
+  // Check if the filename contains both artist and title
+  return normalizedFile.includes(normalizedTitle) &&
+         normalizedFile.includes(normalizedArtist);
+}
+
+function songIsFlagged(title, artist) {
+  const normTitle = normalize(title);
+  const normArtist = normalize(artist);
+
+  return state.flaggedSongs.find(f => {
+    return normalize(f.title || '') === normTitle &&
+           normalize(f.artist || '') === normArtist;
+  });
+}
+
+// ─── Status Calculation ──────────────────────────────────────────────────
+function getSongStatus(song) {
+  // Check flagged first (orange takes priority for manual attention)
+  const flagged = songIsFlagged(song.title, song.artist);
+  if (flagged) {
+    return { status: 'orange', reason: flagged.flag_reason || flagged.reason || '' };
+  }
+
+  // Check if file exists locally
+  if (state.localFiles.length > 0) {
+    const found = state.localFiles.some(f => fileMatchesSong(f, song.title, song.artist));
+    if (found) return { status: 'green', reason: '' };
+  }
+
+  return { status: 'red', reason: '' };
+}
+
+// ─── Rendering ───────────────────────────────────────────────────────────
+function render() {
+  const songList = document.getElementById('songList');
+  const summary = document.getElementById('summary');
+  const progressContainer = document.getElementById('progressContainer');
+  const filters = document.getElementById('filters');
+  const searchBox = document.getElementById('searchBox');
+  const dropZone = document.getElementById('dropZone');
+
+  if (state.likedSongs.length === 0) {
+    dropZone.style.display = '';
+    summary.style.display = 'none';
+    progressContainer.style.display = 'none';
+    filters.style.display = 'none';
+    searchBox.style.display = 'none';
+    songList.innerHTML = '';
+    return;
+  }
+
+  dropZone.style.display = 'none';
+  summary.style.display = '';
+  progressContainer.style.display = '';
+  filters.style.display = '';
+  searchBox.style.display = '';
+
+  // Compute statuses
+  let greenCount = 0, orangeCount = 0, redCount = 0;
+  const songsWithStatus = state.likedSongs.map((song, i) => {
+    const { status, reason } = getSongStatus(song);
+    if (status === 'green') greenCount++;
+    else if (status === 'orange') orangeCount++;
+    else redCount++;
+    return { ...song, index: i + 1, status, reason };
+  });
+
+  const total = state.likedSongs.length;
+
+  // Update summary
+  document.getElementById('totalCount').textContent = total;
+  document.getElementById('greenCount').textContent = greenCount;
+  document.getElementById('orangeCount').textContent = orangeCount;
+  document.getElementById('redCount').textContent = redCount;
+
+  // Update progress bar
+  const greenPct = total > 0 ? (greenCount / total * 100) : 0;
+  const orangePct = total > 0 ? (orangeCount / total * 100) : 0;
+  document.getElementById('progressGreen').style.width = greenPct + '%';
+  document.getElementById('progressOrange').style.width = orangePct + '%';
+  document.getElementById('progressPercent').textContent =
+    `${greenPct.toFixed(1)}% archived` +
+    (orangeCount > 0 ? ` · ${orangePct.toFixed(1)}% flagged` : '');
+
+  // Update controls info
+  document.getElementById('controlsInfo').textContent =
+    `${total} songs · ${state.localFiles.length} local files`;
+
+  // Filter
+  let filtered = songsWithStatus;
+  if (state.currentFilter !== 'all') {
+    filtered = filtered.filter(s => s.status === state.currentFilter);
+  }
+
+  // Search
+  if (state.searchQuery) {
+    const q = normalize(state.searchQuery);
+    filtered = filtered.filter(s =>
+      normalize(s.title).includes(q) || normalize(s.artist).includes(q)
+    );
+  }
+
+  // Render rows
+  songList.innerHTML = filtered.map((song, i) => {
+    const statusText = song.status === 'green' ? 'archived' :
+                       song.status === 'orange' ? 'flagged' : 'missing';
+    const reasonHtml = song.status === 'orange' && song.reason
+      ? `<div class="flag-reason">→ ${escapeHtml(song.reason)}</div>`
+      : '';
+
+    return `
+      <div class="song-row status-${song.status}" style="animation-delay: ${Math.min(i * 15, 500)}ms">
+        <div class="song-index">#${song.index}</div>
+        <div class="song-title" title="${escapeHtml(song.title)}">${escapeHtml(song.title)}</div>
+        <div class="song-artist" title="${escapeHtml(song.artist)}">${escapeHtml(song.artist)}</div>
+        <div class="song-status">${statusText}</div>
+        ${reasonHtml}
+      </div>
+    `;
+  }).join('');
+
+  // Enable refresh
+  document.getElementById('refreshBtn').disabled = false;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ─── File Loading ────────────────────────────────────────────────────────
+
+// Reset file inputs on click so re-selecting the same file triggers change
+document.querySelectorAll('input[type="file"]').forEach(input => {
+  input.addEventListener('click', () => { input.value = ''; });
+});
+
+// JSON liked songs (from fetch_service output or a saved liked_songs.json)
+document.getElementById('jsonInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  console.log('[AURORA] Loading liked songs JSON:', file.name);
+
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+
+    // Support multiple JSON shapes:
+    //   - Plain array of song objects
+    //   - Object with a songs/liked_songs/tracks/downloaded key
+    let songs;
+    if (Array.isArray(data)) {
+      songs = data;
+    } else {
+      songs = data.songs || data.liked_songs || data.tracks || data.downloaded || [];
+    }
+
+    if (songs.length === 0) {
+      alert('JSON loaded but no songs found. Expected an array of objects with "title" and "artist" keys.');
+      return;
+    }
+
+    state.likedSongs = songs.map((s) => ({
+      title: s.title || s.name || s.track_name || 'Unknown',
+      artist: s.artist || s.artists || s.artist_name || 'Unknown',
+    }));
+
+    console.log(`[AURORA] Loaded ${state.likedSongs.length} songs`);
+    render();
+  } catch (err) {
+    console.error('[AURORA] JSON parse error:', err);
+    alert('Failed to parse JSON: ' + err.message);
+  }
+});
+
+// Local folder scan
+document.getElementById('folderInput').addEventListener('change', (e) => {
+  const files = Array.from(e.target.files);
+  console.log('[AURORA] Folder selected, total files:', files.length);
+
+  state.localFiles = files
+    .filter(f => /\.(mp3|flac|m4a|ogg|opus|wav|wma|aac|webm)$/i.test(f.name))
+    .map(f => f.name);
+
+  console.log(`[AURORA] Found ${state.localFiles.length} audio files`);
+  render();
+});
+
+// Flagged songs JSON
+document.getElementById('flaggedInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  console.log('[AURORA] Loading flagged JSON:', file.name);
+
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    state.flaggedSongs = Array.isArray(data) ? data : (data.flagged || []);
+    console.log(`[AURORA] Loaded ${state.flaggedSongs.length} flagged songs`);
+    render();
+  } catch (err) {
+    console.error('[AURORA] Flagged JSON parse error:', err);
+    alert('Failed to parse flagged JSON: ' + err.message);
+  }
+});
+
+// Refresh button (re-trigger folder scan prompt)
+document.getElementById('refreshBtn').addEventListener('click', () => {
+  // Re-trigger folder input
+  document.getElementById('folderInput').click();
+});
+
+// Filter buttons
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.currentFilter = btn.dataset.filter;
+    render();
+  });
+});
+
+// Search
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  state.searchQuery = e.target.value;
+  render();
+});
+
+// Drop zone
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropZone.classList.add('drag-over');
+});
+dropZone.addEventListener('dragleave', () => {
+  dropZone.classList.remove('drag-over');
+});
+dropZone.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+
+  const files = Array.from(e.dataTransfer.files);
+  const jsonFile = files.find(f => f.name.endsWith('.json'));
+  if (jsonFile) {
+    try {
+      const text = await jsonFile.text();
+      const data = JSON.parse(text);
+      const songs = Array.isArray(data) ? data : (data.songs || data.liked_songs || data.tracks || []);
+      state.likedSongs = songs.map(s => ({
+        title: s.title || s.name || 'Unknown',
+        artist: s.artist || s.artists || 'Unknown',
+      }));
+      render();
+    } catch (err) {
+      alert('Failed to parse dropped JSON: ' + err.message);
+    }
+  }
+});
+
+// Click on drop zone opens file picker
+dropZone.addEventListener('click', () => {
+  document.getElementById('jsonInput').click();
+});
+</script>
+</body>
+</html>

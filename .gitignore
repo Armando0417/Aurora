@@ -1,0 +1,51 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Tooling and editor folders
+.vscode/
+.idea/
+
+# Test, type-check, and build artifacts
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+dist/
+build/
+site/
+*.egg-info/
+.eggs/
+
+# Environment and local secrets
+.env
+.env.*
+!.env.example
+www.youtube.com_cookies.txt
+
+# Local auth/cache state
+.cache
+.spotify_aurora_cache
+.spotify_odyssey_cache
+.odyssey_downloads/
+
+# Generated exports, downloads, and reports
+output/
+liked_songs.json
+sync_process.txt
+voyager_build_report.docx
+*.log
+*.err.log
+
+# OS clutter
+.DS_Store
+Thumbs.db
