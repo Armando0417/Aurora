@@ -6,14 +6,17 @@
 
     Runs after the scraper to finalize the archive:
         1. Measures loudness of each file via ffmpeg
-        2. Writes R128 gain tags (no re-encoding, no quality loss)
+        2. Writes R128/ReplayGain tags (metadata-only, zero quality loss)
         3. Downloads album art from Spotify and embeds it into each file
 
-    All operations are metadata-only — audio data is never touched.
+    By default, all operations are metadata-only — audio data is never touched.
+    Use --reencode to bake loudness into the audio (lossy, for players that
+    ignore gain tags like some Jellyfin configurations).
 
     Usage:
-        python aurora_polish.py
+        python aurora_polish.py                          # tag-only (default)
         python aurora_polish.py --dir "E:/Records/"
+        python aurora_polish.py --reencode               # lossy re-encode (two-pass)
         python aurora_polish.py --skip-loudness
         python aurora_polish.py --skip-art
 """
@@ -48,7 +51,7 @@ from spotipy.oauth2 import SpotifyOAuth
 
 DEFAULT_DIR = Path("E:/Records/")
 TARGET_LUFS = -14.0
-SUPPORTED_EXTENSIONS = ('.opus', '.ogg', '.m4a', '.mp3', '.flac')
+SUPPORTED_EXTENSIONS = ('.opus', '.ogg', '.m4a', '.mp3', '.flac', '.webm')
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -207,11 +210,22 @@ def write_replaygain(filepath: Path, measured_lufs: float) -> bool:
         return False
 
 
-def process_loudness(filepath: Path, force: bool = False) -> str:
-    """Measure and normalize a single file. Re-encodes with loudnorm for Jellyfin compatibility."""
+def process_loudness(filepath: Path, force: bool = False, reencode: bool = False) -> str:
+    """
+    Measure and normalize loudness for a single file.
+
+    Default mode (reencode=False):
+        Metadata-only — writes R128 gain tags for Opus/OGG, ReplayGain tags
+        for other formats. Audio data is never touched. Zero quality loss.
+
+    Re-encode mode (reencode=True):
+        Bakes normalization into the audio via ffmpeg loudnorm using two-pass
+        mode for higher accuracy. Use this only if your player ignores gain
+        tags (e.g. some Jellyfin configs). This is a lossy operation.
+    """
     ext = filepath.suffix.lower()
 
-    if not force and ext in ('.opus', '.ogg') and has_r128_tag(filepath):
+    if not force and ext in ('.opus', '.ogg', '.webm') and has_r128_tag(filepath):
         return "already processed"
 
     # Measure current loudness
@@ -225,28 +239,76 @@ def process_loudness(filepath: Path, force: bool = False) -> str:
     if abs(gain_needed) <= 1.0 and not force:
         return f"already normalized ({lufs:.1f} LUFS)"
 
-    # Re-encode in place with loudnorm via ffmpeg
-    # This bakes the normalization into the audio so Jellyfin respects it
+    if not reencode:
+        # ── Tag-only normalization (preserves audio quality) ────────────
+        if ext in ('.opus', '.ogg', '.webm'):
+            success = write_r128_gain(filepath, lufs)
+        else:
+            success = write_replaygain(filepath, lufs)
+
+        if success:
+            return f"tagged ({lufs:.1f} LUFS, gain {gain_needed:+.1f} dB)"
+        else:
+            return "tag write failed"
+
+    # ── Re-encode mode: two-pass loudnorm for accuracy ──────────────────
+    # Pass 1: Measure exact loudness parameters
     temp_path = filepath.with_suffix(f".tmp{ext}")
 
     try:
-        cmd = [
+        null_target = "NUL" if os.name == "nt" else "/dev/null"
+        measure_cmd = [
+            "ffmpeg", "-hide_banner", "-nostats",
+            "-i", str(filepath),
+            "-af", f"loudnorm=I={TARGET_LUFS}:TP=-1:LRA=11:print_format=json",
+            "-f", "null", null_target,
+        ]
+        measure_result = subprocess.run(
+            measure_cmd, capture_output=True, text=True, timeout=120
+        )
+
+        # Extract measured values for pass 2
+        json_match = re.search(
+            r'\{[^{}]*"input_i"[^{}]*\}', measure_result.stderr, re.DOTALL
+        )
+        if not json_match:
+            return "two-pass measurement failed"
+
+        measured = json.loads(json_match.group())
+
+        # Pass 2: Apply with exact measured values (linear mode, no dynamic compression)
+        loudnorm_filter = (
+            f"loudnorm=I={TARGET_LUFS}:TP=-1:LRA=11"
+            f":measured_I={measured['input_i']}"
+            f":measured_TP={measured['input_tp']}"
+            f":measured_LRA={measured['input_lra']}"
+            f":measured_thresh={measured['input_thresh']}"
+            f":offset={measured['target_offset']}"
+            f":linear=true"
+        )
+
+        # Match codec to source
+        if ext in ('.opus', '.ogg', '.webm'):
+            codec_args = ["-c:a", "libopus", "-b:a", "256k"]
+        elif ext == '.m4a':
+            codec_args = ["-c:a", "aac", "-b:a", "256k"]
+        elif ext == '.mp3':
+            codec_args = ["-c:a", "libmp3lame", "-b:a", "320k"]
+        else:
+            codec_args = ["-c:a", "libopus", "-b:a", "256k"]
+
+        encode_cmd = [
             "ffmpeg", "-hide_banner", "-nostats", "-y",
             "-i", str(filepath),
-            "-af", f"loudnorm=I={TARGET_LUFS}:TP=-1:LRA=11",
-            "-c:a", "libopus" if ext in ('.opus', '.ogg') else "aac",
-            "-b:a", "256k" if ext in ('.opus', '.ogg') else "256k",
+            "-af", loudnorm_filter,
+        ] + codec_args + [
+            "-map_metadata", "0",
+            str(temp_path),
         ]
 
-        # Preserve metadata
-        cmd += ["-map_metadata", "0"]
-
-        cmd.append(str(temp_path))
-
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        result = subprocess.run(encode_cmd, capture_output=True, text=True, timeout=120)
 
         if result.returncode != 0:
-            # Clean up temp file on failure
             if temp_path.exists():
                 temp_path.unlink()
             return f"ffmpeg failed (exit {result.returncode})"
@@ -256,10 +318,10 @@ def process_loudness(filepath: Path, force: bool = False) -> str:
         temp_path.rename(filepath)
 
         # Also write the R128 tag for players that support it
-        if ext in ('.opus', '.ogg'):
-            write_r128_gain(filepath, TARGET_LUFS)  # Gain of 0 since audio is already normalized
+        if ext in ('.opus', '.ogg', '.webm'):
+            write_r128_gain(filepath, TARGET_LUFS)
 
-        return f"normalized ({lufs:.1f} → {TARGET_LUFS:.1f} LUFS, {gain_needed:+.1f} dB)"
+        return f"re-encoded ({lufs:.1f} → {TARGET_LUFS:.1f} LUFS, {gain_needed:+.1f} dB, two-pass)"
 
     except Exception as e:
         if temp_path.exists():
@@ -394,14 +456,16 @@ def run_polish(
     skip_loudness: bool = False,
     skip_art: bool = False,
     force: bool = False,
+    reencode: bool = False,
 ) -> dict:
     """
     Main pipeline: scan files, match to Spotify, apply loudness tags and cover art.
     """
+    mode_label = "RE-ENCODE (two-pass)" if reencode else "TAG-ONLY (no quality loss)"
     print("\n" + "═" * 75)
     print("    AURORA::POLISH — Post-Download Finalizer")
     print(f"    Target: {music_dir}")
-    print(f"    Loudness: {'SKIP' if skip_loudness else f'R128 @ {TARGET_LUFS} LUFS'}")
+    print(f"    Loudness: {'SKIP' if skip_loudness else f'{mode_label} @ {TARGET_LUFS} LUFS'}")
     print(f"    Cover Art: {'SKIP' if skip_art else 'Spotify album art'}")
     print(f"    Force: {'YES (overwrite existing)' if force else 'NO (skip tagged files)'}")
     print("═" * 75 + "\n")
@@ -465,9 +529,9 @@ def run_polish(
 
         # ── Loudness ─────────────────────────────────────────────────
         if not skip_loudness:
-            status = process_loudness(filepath, force=force)
+            status = process_loudness(filepath, force=force, reencode=reencode)
             print(f"      Loudness: {status}")
-            if "tagged" in status and "already" not in status:
+            if ("tagged" in status or "re-encoded" in status) and "already" not in status:
                 stats["loudness_tagged"] += 1
             elif "already" in status:
                 stats["loudness_skipped"] += 1
@@ -559,6 +623,8 @@ if __name__ == "__main__":
                         help="Skip cover art embedding")
     parser.add_argument("--force", action="store_true",
                         help="Overwrite existing tags and art")
+    parser.add_argument("--reencode", action="store_true",
+                        help="Re-encode audio with loudnorm (lossy). Default is tag-only (lossless).")
 
     args = parser.parse_args()
     run_polish(
@@ -566,4 +632,5 @@ if __name__ == "__main__":
         skip_loudness=args.skip_loudness,
         skip_art=args.skip_art,
         force=args.force,
+        reencode=args.reencode,
     )

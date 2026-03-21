@@ -1,0 +1,56 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+#   AURORA / Voyager Records — .gitignore
+# ═══════════════════════════════════════════════════════════════════════════════
+
+# ─── Credentials & secrets ────────────────────────────────────────────────────
+.env
+
+# ─── Spotify OAuth token caches ───────────────────────────────────────────────
+.spotify_aurora_cache
+.spotify_odyssey_cache
+
+# ─── Run artifacts & logs ─────────────────────────────────────────────────────
+aurora_run_log.json
+flagged_songs.json
+aurora_download_history.csv
+aurora_audit_report.json
+capture_log.json
+liked_songs.json
+
+# ─── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+
+# ─── Virtual environment ──────────────────────────────────────────────────────
+venv/
+.venv/
+env/
+
+# ─── IDE / editor ─────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ─── OS junk ──────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ─── Downloaded audio (don't commit your library) ────────────────────────────
+*.opus
+*.ogg
+*.m4a
+*.mp3
+*.flac
+*.wav
+*.webm
+*.tmp.opus
+*.tmp.ogg
+*.tmp.m4a

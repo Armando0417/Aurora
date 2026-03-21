@@ -156,21 +156,62 @@ def _resolve_downloaded_path(info: dict, ydl: yt_dlp.YoutubeDL) -> Path:
 
 
 def download_audio_from_youtube(url: str, download_dir: Path) -> Path:
+    """
+    Download the best audio stream from YouTube without lossy re-encoding.
+
+    Strategy:
+        1. Prefer Opus streams (YouTube's native high-quality audio format).
+        2. Use FFmpegExtractAudio *only* as a remuxer — when the source is
+           already Opus, it copies the audio bitstream into a clean .opus
+           container (no decode/re-encode, zero quality loss).
+        3. If YouTube only offers a non-Opus stream (rare, usually AAC/M4A),
+           keep it as-is rather than transcoding to Opus.
+    """
     download_dir.mkdir(parents=True, exist_ok=True)
 
-    ydl_opts = {
-        "format": "bestaudio/best",
-        "noplaylist": True,
-        "quiet": True,
-        "no_warnings": True,
-        "outtmpl": str(download_dir / "%(id)s.%(ext)s"),
-        "postprocessors": [{
-            "key": "FFmpegExtractAudio",
-            "preferredcodec": "opus",
-            "preferredquality": "0",
-        }],
-    }
-        
+    # ── Phase 1: Probe available formats to decide strategy ─────────────
+    with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True}) as probe:
+        probe_info = probe.extract_info(url, download=False)
+        probe_info = _coalesce_video_info(probe_info)
+
+    # Check if an Opus audio stream is available
+    formats = probe_info.get("formats") or []
+    has_opus = any(
+        f.get("acodec", "").startswith("opus")
+        for f in formats
+        if f.get("acodec") and f.get("acodec") != "none"
+    )
+
+    if has_opus:
+        # Opus available — download best Opus stream, remux to .opus container.
+        # "bestaudio[acodec=opus]" grabs the highest-bitrate Opus stream.
+        # The postprocessor copies (not re-encodes) into a .opus file.
+        ydl_opts = {
+            "format": "bestaudio[acodec=opus]/bestaudio",
+            "noplaylist": True,
+            "quiet": True,
+            "no_warnings": True,
+            "outtmpl": str(download_dir / "%(id)s.%(ext)s"),
+            "postprocessors": [{
+                "key": "FFmpegExtractAudio",
+                "preferredcodec": "opus",
+                "preferredquality": "0",  # quality param is ignored for copy/remux
+            }],
+            # Force stream copy instead of re-encode when codecs match
+            "postprocessor_args": {"FFmpegExtractAudio": ["-c:a", "copy"]},
+        }
+    else:
+        # No Opus — download best audio as-is (usually AAC/M4A).
+        # No postprocessor = no transcoding at all.
+        ydl_opts = {
+            "format": "bestaudio",
+            "noplaylist": True,
+            "quiet": True,
+            "no_warnings": True,
+            "outtmpl": str(download_dir / "%(id)s.%(ext)s"),
+        }
+
+    # ── Phase 2: Download ───────────────────────────────────────────────
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=True)
         info = _coalesce_video_info(info)
