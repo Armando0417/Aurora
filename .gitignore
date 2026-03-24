@@ -1,51 +1,71 @@
-# Python bytecode and caches
+# ═══════════════════════════════════════════════════════════════════════════════
+#   AURORA / Voyager Records — .gitignore
+# ═══════════════════════════════════════════════════════════════════════════════
+
+# ─── Credentials & secrets ────────────────────────────────────────────────────
+.env
+*.cookies.txt
+
+# ─── Spotify OAuth token caches ───────────────────────────────────────────────
+.spotify_aurora_cache
+.spotify_odyssey_cache
+.cache
+
+# ─── Run artifacts & logs ─────────────────────────────────────────────────────
+aurora_run_log.json
+flagged_songs.json
+aurora_download_history.csv
+aurora_audit_report.json
+capture_log.json
+liked_songs.json
+song_amplitude_map.json
+
+# ─── Python ───────────────────────────────────────────────────────────────────
 __pycache__/
 *.py[cod]
-*$py.class
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+.python-version
 
-# Virtual environments
+# ─── Virtual environment ──────────────────────────────────────────────────────
 venv/
 .venv/
 env/
-ENV/
 
-# Tooling and editor folders
+# ─── IDE / editor ─────────────────────────────────────────────────────────────
 .vscode/
 .idea/
+*.swp
+*.swo
+*~
 
-# Test, type-check, and build artifacts
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.coverage
-.coverage.*
-htmlcov/
-dist/
-build/
-site/
-*.egg-info/
-.eggs/
-
-# Environment and local secrets
-.env
-.env.*
-!.env.example
-www.youtube.com_cookies.txt
-
-# Local auth/cache state
-.cache
-.spotify_aurora_cache
-.spotify_odyssey_cache
-.odyssey_downloads/
-
-# Generated exports, downloads, and reports
-output/
-liked_songs.json
-sync_process.txt
-voyager_build_report.docx
-*.log
-*.err.log
-
-# OS clutter
+# ─── OS junk ──────────────────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# ─── Downloaded / captured audio ──────────────────────────────────────────────
+*.opus
+*.ogg
+*.m4a
+*.mp3
+*.flac
+*.wav
+*.webm
+*.tmp.opus
+*.tmp.ogg
+*.tmp.m4a
+CAPTURE_OUTPUT/
+.odyssey_downloads/
+
+# ─── Binaries (don't commit yt-dlp.exe) ──────────────────────────────────────
+*.exe
+
+# ─── One-off / non-core files ────────────────────────────────────────────────
+sync_process.txt
+voyager_build_report.docx
+aurora_tracker.html
+gitignore

@@ -4,6 +4,9 @@
     Automated YouTube Acquisition Engine
 ═══════════════════════════════════════════════════════════════════════════════
 
+    Note: This ONLY works for downloading all the songs in your 'Liked Songs' list
+    in spotify. NOT Individual playlists.
+
     Replaces the manual Odyssey workflow with an automated pipeline:
         1. Takes the missing_songs delta from sync_service
         2. Searches YouTube for each track via yt-dlp
@@ -16,9 +19,7 @@
         - apply_spotify_metadata()
         - build_output_path()
 
-    Integration:
-        Called as a drop-in replacement for the commented-out spotdl call
-        in sync_service.py Phase 3.
+
 """
 
 import csv
@@ -65,13 +66,13 @@ MIN_AUDIO_BITRATE_KBPS = 120    # Flag below this bitrate
 
 # Artists that require manual sourcing
 # Artists that require manual sourcing
-MANUAL_SOURCE_ARTISTS = {"keita haga"}
+MANUAL_SOURCE_ARTISTS = {
+    # This is in the case that you want to manually source the albums from another place.
+    }
 
 # Albums to skip entirely (already sourced elsewhere)
 SKIP_ALBUMS = {
-    "fate/grand order",
-    "fgo",
-    "fate grand order",
+    # This is in the case that you want to manually source the albums from another place.
 }
 
 # yt-dlp search result count
@@ -111,7 +112,11 @@ VARIANT_PENALTIES = {
 
 @dataclass
 class CandidateScore:
-    """Score breakdown for a single YouTube candidate."""
+    """
+    Score breakdown for a single YouTube candidate.
+    
+    It is a dataclass because we want to be able to better structure the results.
+    """
     url: str
     yt_title: str
     duration_sec: float

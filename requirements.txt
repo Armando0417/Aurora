@@ -1,0 +1,10 @@
+matplotlib
+mutagen
+numpy
+pydub
+python-dotenv
+rapidfuzz
+requests
+spotdl
+spotipy
+yt-dlp
