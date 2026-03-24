@@ -1,7 +1,7 @@
 # Aurora
 
 Aurora is a set of utilities for transfering your Spotify library into a local music archive. The repository is
-composed of multiple scripts that each work on particular aspects of the process. 
+composed of multiple scripts that each work on particular aspects of the process.
 
 ## Goal
 
@@ -26,10 +26,11 @@ The repo is structured into two "branches":
 - `Aurora_service`: a set of command-line scripts for fetching, polishing, auditing, exporting, and capturing songs for the same archive.
 
 The big two scripts are:
+
 - Odyssey.py (the manual desktop tool)
 - Aurora_scraper.py (The automated downloader)
 
-> If you are wondering why there's a manual download option, well... finding perfect matches with Youtube is a real pain. So, if you spot a song that 
+> If you are wondering why there's a manual download option, well... finding perfect matches with Youtube is a real pain. So, if you spot a song that
 > didn't download the correct version, you can use the manual download option to fix it.
 
 There is also a Jellyfin sync script that creates a Jellyfin playlist in the same order as your Spotify liked songs.
@@ -43,51 +44,48 @@ There is also a Jellyfin sync script that creates a Jellyfin playlist in the sam
 - `fetch_service.py`
   - Fetches liked songs from Spotify.
   - Scans the local archive directory and reads local audio metadata.
-> This file is simply to see if a song is already in the local archive.
+    > This file is simply to see if a song is already in the local archive.
 - `odyssey.py`
   - Tkinter GUI for manual Spotify-to-YouTube archival.
   - Also contains the shared download, tagging, and filename helpers reused by other scripts.
-> This file is for manual song downloads.
+    > This file is for manual song downloads.
 - `aurora_scraper.py`
   - Searches YouTube with `yt-dlp`, scores candidate videos, downloads the best match, tags it, and saves it into the archive.
-> This file is for automated song downloads.
+    > This file is for automated song downloads.
 - `sync_service.py`
   - Compares Spotify liked songs against the local archive and prepares Spotify buffer playlists for missing tracks.
 - `aurora_polish.py`
   - Adds loudness metadata and Spotify album art to local files.
-> Please, run this script always. If you don't, the songs would most likely play but with really bad audio. 
+    > Please, run this script always. If you don't, the songs would most likely play but with really bad audio.
 - `aurora_audit.py`
   - Audits the local archive against Spotify metadata and exports a report.
-> This is a script to verify the integrity of the local archive compared to spotify. 
+    > This is a script to verify the integrity of the local archive compared to spotify.
 - `jellyfin_playlist_sync.py`
   - Creates a Jellyfin playlist that mirrors Spotify liked-song order.
-> If you don't want to use Jellyfin, you can skip this script.
+    > If you don't want to use Jellyfin, you can skip this script.
 - `capture_service.py`
   - Monitors the currently playing Spotify track and records system audio through FFmpeg plus a virtual cable device.
-> This is for capturing live performance audio. If you are wondering why... well... there's some songs that just aren't on youtube so you can record them.
-> It does need a virtual cable device. The code is Windows-first. Some paths and capture assumptions are Windows-specific.
+    > This is for capturing live performance audio. If you are wondering why... well... there's some songs that just aren't on youtube so you can record them.
+    > It does need a virtual cable device. The code is Windows-first. Some paths and capture assumptions are Windows-specific.
 
 ### Support and diagnostic scripts
 
 - `aurora_export.py`
   - Exports liked songs to JSON.
-> In case you want to use it for an automated dashboard, or storing it in a database, etc.
+    > In case you want to use it for an automated dashboard, or storing it in a database, etc.
 - `Aurora_dump.py`
   - Dumps RMS loudness data to JSON for manual audio comparison work.
-> This is a helper script for comparing the RMS loudness of downloaded files.
+    > This is a helper script for comparing the RMS loudness of downloaded files.
 - `Aurora_compare.py`
   - Plots RMS loudness curves for manual comparison.
-> Same as Aurora_dump but with a plot.
+    > Same as Aurora_dump but with a plot.
 - `capture_config.py`
   - Central configuration for `capture_service.py`.
-> This is a helper script for `capture_service.py`.
-
+    > This is a helper script for `capture_service.py`.
 
 ## Mental Model
 
-If you need to explain the project quickly, this is the clean summary:
-
-> This project treats Spotify liked songs as the source of truth, then builds a local archive around that source. It can fetch the cloud library, acquire missing songs, apply the same exact Spotify metadata, improve playback metadata like loudness and artwork, audit the final files, and recreate the same order inside Jellyfin.
+For the most part, the code is written to be easy to understand and modify because you do need to modify the code to get it to work. 
 
 The deeper architecture is documented in [docs/ARCHITECTURE.md](/docs/ARCHITECTURE.md).
 
@@ -143,6 +141,7 @@ pip install -r requirements.txt
 ## Usage
 
 Keep this flow in mind as you use the project:
+
 1. Set up the file paths (just in case it's your first time)
 2. Obtain songs (using `odyssey.py` or `aurora_scraper.py` or `capture_serivce.py`)
 3. Polish them (using `aurora_polish.py`)
