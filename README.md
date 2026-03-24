@@ -209,6 +209,3 @@ The scripts generate or consume several local artifacts:
 - File matching is heuristic-based, not guaranteed exact. But there's only so much you can do with spotify -> youtube song matching
 - Local archive assumptions are mostly flat-directory, filename-driven, and Windows-oriented.
 
-## Release Notes
-
-Before publishing the repo, read [docs/RELEASE_CHECKLIST.md](/c:/Users/arman/Documents/Projects/Spotify_playlist_sync/docs/RELEASE_CHECKLIST.md).
